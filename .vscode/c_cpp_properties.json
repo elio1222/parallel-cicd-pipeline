@@ -1,15 +1,18 @@
 {
     "configurations": [
         {
-            "name": "Mac",
+            "name": "Mac (Homebrew GCC + OpenMP)",
             "includePath": [
                 "${workspaceFolder}/**"
             ],
             "defines": [],
-            "compilerPath": "/usr/bin/clang",
+            "compilerPath": "/opt/homebrew/bin/g++-16",
+            "compilerArgs": [
+                "-fopenmp"
+            ],
             "cStandard": "gnu17",
             "cppStandard": "c++20",
-            "intelliSenseMode": "macos-clang-arm64"
+            "intelliSenseMode": "macos-gcc-arm64"
         }
     ],
     "version": 4
