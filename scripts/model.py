@@ -6,12 +6,13 @@ Any p-worker run obeys  T_p >= max(W/p, L).
 Staged (file A) runs the stages one after another, so its bound is
   sum over stages of max(longest job in the stage, stage work / p).
 
-Usage:  python3 scripts/model.py            # Table 1 from the baseline runs below
+Usage:  python3 scripts/model.py            # Table 1 from the timed baseline runs
         python3 scripts/model.py --selftest # check the formulas on a tiny example
 Stdlib only.
 """
 import argparse
 import csv
+import statistics
 import sys
 from pathlib import Path
 
@@ -19,8 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from check_run import parse_jobs  # same job-file parser as the checker
 
 ROOT = Path(__file__).resolve().parent.parent
-BASELINES = {"small": "results/raw/base_small", "medium": "results/raw/base_medium",
-             "large": "results/raw/run001"}
+SIZES = ("small", "medium", "large")
 P_VALUES = (2, 4, 8)
 
 
@@ -29,6 +29,16 @@ def durations(run_dir):
     with open(Path(run_dir) / "jobs.csv") as f:
         return {int(r["job_id"]): (int(r["end_ns"]) - int(r["start_ns"])) / 1e9
                 for r in csv.DictReader(f)}
+
+
+def solo_durations(size):
+    """Median duration of each job over the experiment's timed sequential runs (r1, r2, ...),
+    the same solo times plot.py uses, so Table 1 and Figure 1 show the same limits."""
+    runs = sorted((ROOT / "results/raw/exp").glob(f"{size}_seq_p1_r*"))
+    if not runs:
+        sys.exit(f"no timed baseline runs for '{size}' in results/raw/exp; run run_experiments.py first")
+    per_run = [durations(r) for r in runs]
+    return {j: statistics.median(d[j] for d in per_run) for j in per_run[0]}
 
 
 def topo(names, prereqs):
@@ -59,6 +69,25 @@ def work_and_span(dur, prereqs, order):
     return W, max(finish.values())
 
 
+def simulate_fifo(dur, prereqs, p):
+    """Makespan of the runner's own schedule (FIFO ready queue, p workers) if every job took
+    exactly its solo time. measured - simulated = time lost because jobs slow each other down."""
+    left = {v: len(prereqs[v]) for v in dur}
+    queue, running, t = sorted(v for v in dur if left[v] == 0), [], 0.0
+    while queue or running:
+        while queue and len(running) < p:
+            v = queue.pop(0)
+            running.append((t + dur[v], v))
+        running.sort()
+        t, done = running.pop(0)
+        for w in sorted(dur):
+            if done in prereqs[w]:
+                left[w] -= 1
+                if left[w] == 0:
+                    queue.append(w)
+    return t
+
+
 def staged_bound(dur, stages, p):
     return sum(max(max(dur[v] for v in s), sum(dur[v] for v in s) / p) for s in stages)
 
@@ -68,13 +97,12 @@ def stages_of(n):
     return [[1], [2, 3, 4], list(range(5, n - 1)), [n - 1], [n]]
 
 
-def analyse(size, jobs_file, base_run):
+def analyse(size, jobs_file, dur):
     """Everything Table 1 needs for one size. Uses the B (dep) file for W and L."""
     names, edges = parse_jobs(jobs_file)
     prereqs = {v: [] for v in names}
     for u, v in edges:
         prereqs[v].append(u)
-    dur = durations(base_run)
     W, L = work_and_span(dur, prereqs, topo(names, prereqs))
     n = len(names)
     return {"size": size, "N": n, "j": n - 6, "W": W, "L": L, "dur": dur,
@@ -99,6 +127,7 @@ def selftest():
     # stages [1],[2,3],[4] at p=2: 1 + max(3, 2.5) + 1 = 5 ;  at p=1: 1 + 5 + 1 = 7
     st = [[1], [2, 3], [4]]
     assert staged_bound(dur, st, 2) == 5 and staged_bound(dur, st, 1) == 7
+    assert simulate_fifo(dur, pre, 2) == 5 and simulate_fifo(dur, pre, 1) == 7
     print("selftest ok")
 
 
@@ -109,7 +138,7 @@ def main():
     a = ap.parse_args()
     if a.selftest:
         return selftest()
-    rows = [analyse(s, ROOT / f"jobs/{s}_dep.tsv", ROOT / b) for s, b in BASELINES.items()]
+    rows = [analyse(s, ROOT / f"jobs/{s}_dep.tsv", solo_durations(s)) for s in SIZES]
     t = table1(rows)
     print(t)
     Path(a.out).write_text(t + "\n")

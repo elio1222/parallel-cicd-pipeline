@@ -1,6 +1,24 @@
 # Job files
 
-Six files, one pair (A staged, B dependency) per size. In each pair the ids, names and commands are identical and only the prerequisites of the test jobs differ. The files are **pure data**: no header, no comments, no blank lines, so a parser can read them line by line.
+This folder describes the pipelines the runner executes. Each `.tsv` file is one complete pipeline: a list of jobs, the command each job runs, and which jobs it must wait for.
+
+## What is in this folder
+
+| file | what it is | used by |
+|---|---|---|
+| `small_staged.tsv`, `small_dep.tsv` | Small pipeline, 9 jobs: install, 3 checks, 3 unit test jobs, coverage, build | the runner |
+| `medium_staged.tsv`, `medium_dep.tsv` | Medium pipeline, 11 jobs: small + 2 integration test jobs | the runner |
+| `large_staged.tsv`, `large_dep.tsv` | Large pipeline, 12 jobs: medium + 1 end-to-end test job | the runner |
+| `manual-job-times.csv` | Early hand-timed seconds for each job of the large pipeline: `run1_s` is the cold run, `run2_s` the warm run | nobody, kept as a record |
+
+- **`_staged` (A):** tests wait for all three checks to finish.
+- **`_dep` (B):** tests wait only for install, so they can run beside the checks.
+
+To see a pipeline without running it, from the repo root: `./runner/build/runner --jobs jobs/large_dep.tsv --dry-run`.
+
+## Format of the `.tsv` files
+
+The six files come in pairs (A staged, B dependency), one pair per size. In each pair the ids, names and commands are identical and only the prerequisites of the test jobs differ. The files are **pure data**: no header, no comments, no blank lines, so a parser can read them line by line.
 
 **Format:** one job per line, four fields separated by a single TAB: `id  name  prereqs  command`.
 - `id`: 1..N in file order, no gaps (the runner stores job `id` at index `id-1`).
@@ -33,14 +51,16 @@ The experiment asks how much faster the pipeline gets when independent jobs run 
 
 ## How they are used in the test
 
-1. **Baseline:** the sequential runner (1 thread) runs `<size>_dep.tsv` once (one baseline per size). Both files have the same jobs, so one baseline serves both. Its log gives each job's solo duration, and `T_seq` is the sequential makespan.
+1. **Baseline:** the sequential runner (1 thread) runs `<size>_dep.tsv` (one baseline per size, 1 warm-up and 5 timed runs). Both files have the same jobs, so one baseline serves both. Its log gives each job's solo duration, and `T_seq` is the sequential makespan.
 2. **Parallel runs:** the parallel runner runs each file at p = 2, 4 and 8, repeated and interleaved randomly. Speedup is `T_seq / T_p`.
 3. **Model (`W` and `L`):** from the solo durations, `W` is the sum of all jobs and `L` is the longest dependency chain in `<size>_dep.tsv`. B's ceiling is `min(p, W/L)`. A's ceiling is `T_seq` divided by the staged bound, which is the sum over stages of `max(longest job, stage work / p)`.
 4. **Check:** the correctness checker validates every run against the file it used (every job once, no job before its prerequisites, never more than p at once, all exit codes 0).
 
-## What the hand-timed numbers predict (run 2, `job-times.md`)
+## What the measured numbers say
 
-- `W` is about 83.7 s and `L` is about 17.8 s (install, then `unit_oura`, then coverage, then build), so B's ceiling is about 4.7x.
-- The staged bound is about 18.0 s (install 0.013, checks 0.181, tests 17.292, coverage 0.145, build 0.372), so A's ceiling is about 4.65x.
-- A and B differ by only about 0.2 s, the duration of mypy, because the checks are so short next to the tests. Expect A and B to be close, and expect any larger gap in the measurements to come from noise or contention, not from the barrier.
-- These are solo hand-timed values. The sequential runner's baseline replaces them in Table 1.
+Solo job times are medians of the 5 timed sequential runs of the large pipeline (`results/raw/exp/`). They replace the hand-timed values in `manual-job-times.csv`, which are kept only as a record.
+
+- `W` is about 83.7 s and `L` is about 17.0 s (install, then `int_etl`, then coverage, then build), so B's ceiling at p = 8 is about 4.9x.
+- The staged bound at p = 8 is about 20.1 s, so A's ceiling is about 4.2x.
+- The two bounds differ by about 3.1 s, the solo duration of mypy. At p = 8, B was measured 2.9 s faster than A (21.4 s against 24.2 s).
+- An earlier version of this file predicted a gap of only 0.2 s. That came from hand-timed run 2, where mypy reused its cache (0.18 s). Every measured run starts from a fresh project copy with no mypy cache, so mypy takes about 3 s.
