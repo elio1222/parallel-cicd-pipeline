@@ -7,6 +7,7 @@
 
 #include "dag.hpp"
 #include "jobfile.hpp"
+#include "parallel.hpp"
 #include "project.hpp"
 #include "runlog.hpp"
 #include "sequential.hpp"
@@ -17,7 +18,7 @@ void usage() {
     std::fprintf(stderr,
                  "usage: runner --jobs FILE [--threads P] [--out DIR] [--project DIR] [--work-dir DIR] [--dry-run]\n"
                  "  --jobs FILE      job file (tab-separated: id, name, prereqs, command)\n"
-                 "  --threads P      worker threads (default 1; only 1 is implemented so far)\n"
+                 "  --threads P      worker threads (default 1 = sequential baseline; >1 = OpenMP scheduler)\n"
                  "  --out DIR        where logs, jobs.csv and summary.txt go (required unless --dry-run)\n"
                  "  --project DIR    project to copy and run the jobs in (default case-study)\n"
                  "  --work-dir DIR   where the fresh project copy lives (default: system temp folder)\n"
@@ -69,10 +70,6 @@ int main(int argc, char** argv) {
         std::vector<int> order = topo_order(dag);   // also rejects cycles
 
         if (!dry_run) {
-            if (threads != 1) {
-                std::fprintf(stderr, "error: --threads > 1 needs the parallel runner (Phase 6)\n");
-                return 2;
-            }
             if (out_dir.empty()) {
                 std::fprintf(stderr, "error: --out is required to run (or use --dry-run)\n");
                 return 2;
@@ -91,7 +88,10 @@ int main(int argc, char** argv) {
             prepare_project(fs::absolute(project).string(), proj, (out / "setup.log").string());
 
             // Timed: only the jobs themselves.
-            RunResult r = run_sequential(dag, proj, run_dir.string(), (out / "logs").string());
+            // p = 1 keeps the Phase 4 baseline (exact Kahn order); p > 1 uses the scheduler.
+            RunResult r = threads == 1
+                ? run_sequential(dag, proj, run_dir.string(), (out / "logs").string())
+                : run_parallel(dag, threads, proj, run_dir.string(), (out / "logs").string());
 
             // NOT timed: write the run log.
             write_run_log(out.string(), dag, r);

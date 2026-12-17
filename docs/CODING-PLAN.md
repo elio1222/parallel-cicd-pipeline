@@ -350,9 +350,9 @@ Notes for a beginner:
 - Add `#include <pthread/qos.h>` for the QoS call; it asks macOS to prefer performance cores.
 - With `--threads 1` this same function behaves like a sequential runner. You may still keep Phase 4's version as the official baseline because it follows Kahn's order exactly.
 
-* [ ] Implement `run_parallel` in `parallel.cpp` and call it from `main` when p > 1.
-* [ ] Run the large dependency file at p = 2, 4, 8 and pass each through the checker.
-* [ ] Run the large staged file the same way.
+* [x] Implement `run_parallel` in `parallel.cpp` and call it from `main` when p > 1.
+* [x] Run the large dependency file at p = 2, 4, 8 and pass each through the checker.
+* [x] Run the large staged file the same way.
 
 **Done when:** all six runs PASS the checker, and the makespan at p = 8 is clearly shorter than the baseline.
 
