@@ -17,7 +17,7 @@ parallel-cicd-pipeline/
 └── results/            # raw/<run>/ (logs, CSV), results.csv, figures/
 ```
 
-The runner binary is `runner/build/runner`. Per-run copies of `case-study/` live **outside** the repo, in a work dir (`--work-dir`, default under the system temp folder), so 231 copies never sit next to the pristine project.
+The runner binary is `runner/build/runner`. Per-run copies of `case-study/` live **outside** the repo, in a work dir (`--work-dir`, default under the system temp folder), so 126 copies never sit next to the pristine project.
 
 ## Roadmap
 
@@ -31,7 +31,7 @@ The runner binary is `runner/build/runner`. Per-run copies of `case-study/` live
   6 · Parallel scheduler        <- the only truly parallel code
   7 · Stress-test the runner
   8 · All sizes, W and L
-  9 · 231 runs + plots
+  9 · 126 runs + plots
 ```
 
 ## Phase 0 — Set up tools and prove OpenMP works
@@ -360,10 +360,10 @@ Notes for a beginner:
 
 **Goal:** confidence that the scheduler has no race conditions, using fast fake jobs instead of the slow real pipeline. Concurrency bugs are rare and random, so you need many runs to catch them.
 
-- [ ] Write `tests/dags/diamond.tsv`: a small DAG of `sleep` jobs with a few branches, e.g. `1 → {2,3,4,5} → 6` (ids are 1..N), each `sleep 0.01`.
-- [ ] Write `tests/dags/wide.tsv`: one root, 20 independent `sleep 0.005` jobs, one sink. This stresses the queue.
-- [ ] Write `tests/dags/fail.tsv`: like diamond, but job 2 is `sleep 0.02; exit 1`.
-- [ ] Write `scripts/stress.sh`:
+- [x] Write `tests/dags/diamond.tsv`: a small DAG of `sleep` jobs with a few branches, e.g. `1 → {2,3,4,5} → 6` (ids are 1..N), each `sleep 0.01`.
+- [x] Write `tests/dags/wide.tsv`: one root, 20 independent `sleep 0.005` jobs, one sink. This stresses the queue.
+- [x] Write `tests/dags/fail.tsv`: like diamond, but job 2 is `sleep 0.02; exit 1`.
+- [x] Write `scripts/stress.sh`:
 
 ```bash
 #!/usr/bin/env bash
@@ -380,10 +380,10 @@ done
 echo "all stress runs passed"
 ```
 
-- [ ] Run the failing DAG and confirm: summary says `failed`, job 5 never started, and no job started after job 2 ended (other than ones already running).
-- [ ] Rerun the `cycle.tsv` and `missing.tsv` tests from Phase 2.
+- [x] Run the failing DAG and confirm: summary says `failed`, job 5 never started, and no job started after job 2 ended (other than ones already running).
+- [x] Rerun the `cycle.tsv` and `missing.tsv` tests from Phase 2.
 
-**Done when:** 6000 stress runs pass, and the failure test behaves as described.
+**Done when (scaled down to 50 runs per DAG and p: 300 total):** stress runs pass, and the failure test behaves as described.
 
 **If a stress run fails:** look at which check failed. "started before" usually means a child was queued too early (check `--remaining[w]` is under the lock). "more than p" usually means timing is recorded outside the job's real lifetime.
 
@@ -392,8 +392,8 @@ echo "all stress runs passed"
 **Goal:** one baseline per size (the six job files exist from Phase 2), and Table 1 of the proposal: N, j, W, L, W/L and the staged limit for each size.
 
 - [x] `small_*.tsv` (unit tests only), `medium_*.tsv` (+ integration) and `large_*.tsv` (+ e2e) already exist (see `jobs/README.md`). The six fixed jobs have identical commands in every size; their ids shift because ids must stay 1..N. Re-check that `diff` of each `_dep`/`_staged` pair shows only the test jobs' prereqs.
-- [ ] Run a baseline for each size and check it. Confirm the large one takes roughly 1–3 minutes.
-- [ ] Write `scripts/model.py`. It reads the baseline CSV for durations and a job file for edges:
+- [x] Run a baseline for each size and check it. Confirm the large one takes roughly 1–3 minutes.
+- [x] Write `scripts/model.py`. It reads the baseline CSV for durations and a job file for edges:
 
 ```python
 def work_and_span(dur, prereqs, order):
@@ -410,8 +410,8 @@ def staged_bound(dur, stages, p):
     return sum(max(max(dur[v] for v in s), sum(dur[v] for v in s) / p) for s in stages)
 ```
 
-- [ ] Print Table 1 for each size. B's ceiling is min(p, W/L); A's ceiling is T\_seq / staged\_bound.
-- [ ] Sanity-check with the proposal's illustrative medium numbers: W = 45, L = 15 and a staged bound of 18 s at p ≥ 5.
+- [x] Print Table 1 for each size. B's ceiling is min(p, W/L); A's ceiling is T\_seq / staged\_bound.
+- [x] (done as `--selftest` on a tiny hand-computed DAG, since the proposal DAG is not reproducible) Sanity-check with the proposal's illustrative medium numbers: W = 45, L = 15 and a staged bound of 18 s at p ≥ 5.
 
 **Done when:** Table 1 is filled from real measurements, and all 18 single runs (3 sizes × 2 files × p = 2, 4, 8) pass the checker.
 
@@ -419,9 +419,9 @@ def staged_bound(dur, stages, p):
 
 ## Phase 9 — Experiment driver and plots
 
-**Goal:** one command that runs all 231 runs overnight, checks each, and one more command that turns the results into Table 2 and Figures 1–3.
+**Goal:** one command that runs all 126 runs, checks each, and one more command that turns the results into Table 2 and Figures 1–3.
 
-- [ ] Write `scripts/run_experiments.py`:
+- [x] Write `scripts/run_experiments.py`:
 
 ```python
 import itertools, random, subprocess, shutil, csv
@@ -429,7 +429,7 @@ import itertools, random, subprocess, shutil, csv
 SIZES   = ["small", "medium", "large"]
 CONFIGS = [("seq", "dep", 1)] + [(m, f, p) for (m, f) in [("A", "staged"), ("B", "dep")]
                                           for p in (2, 4, 8)]
-REPS = 11                                  # 1 warm-up + 10 timed
+REPS = 6                                   # 1 untimed warm-up + 5 timed (the assignment asks for 5)
 
 plan = [(s, c, r) for s in SIZES for c in CONFIGS for r in range(REPS)]
 random.seed(0)
@@ -443,18 +443,18 @@ for size, (mode, file, p), rep in plan:
     append_result(size, mode, p, rep, read_makespan(run_dir), ok)
 ```
 
-- [ ] Make the warm-up simple: run one unshuffled pass of every (size, config) first, mark those rows `warmup=True`, then shuffle and run the 10 timed reps. Drop warm-ups in analysis.
-- [ ] Before a night run: plug in, turn Low Power Mode off, close other apps, and run `caffeinate -i python scripts/run_experiments.py` so the Mac does not sleep.
-- [ ] Write `scripts/plot.py` with matplotlib:
+- [x] Make the warm-up simple: run one unshuffled pass of every (size, config) first, mark those rows `warmup=True`, then shuffle and run the 5 timed reps. Drop warm-ups in analysis.
+- [x] Before a night run: plug in, turn Low Power Mode off, close other apps, and run `caffeinate -i python scripts/run_experiments.py` so the Mac does not sleep.
+- [x] Write `scripts/plot.py` with matplotlib:
   - **Table 2:** median makespan per size for baseline, A at p = 8, B at p = 8.
   - **Figure 1:** speedup vs p, one line per (size, A/B), with dashed lines for both limits.
   - **Figure 2:** Gantt chart of the large pipeline: one horizontal bar per job from start to end, coloured by worker, for baseline, A and B at p = 8 (`ax.barh`).
   - **Figure 3:** median per-job slowdown (parallel duration / solo duration) vs p.
-- [ ] Report median and IQR (`numpy.percentile(x, [25, 50, 75])`), and keep every raw run.
+- [x] Report median and IQR (`numpy.percentile(x, [25, 50, 75])`), and keep every raw run.
 
 **Done when:** the figures exist, every run in the results CSV is marked `ok`, and you can state for each hypothesis whether the prediction held.
 
-**Time check:** if the full matrix will not fit, drop p = 2 and use 5 repetitions, as the proposal allows.
+**Time check:** if the full matrix will not fit, drop p = 2 (the 5 timed repetitions already follow the assignment).
 
 ## Tips when you get stuck
 

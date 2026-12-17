@@ -1,0 +1,6 @@
+1	root	-	sleep 0.01
+2	a	1	sleep 0.02; exit 1
+3	b	1	sleep 0.01
+4	c	1	sleep 0.01
+5	d	1	sleep 0.01
+6	sink	2,3,4,5	sleep 0.01

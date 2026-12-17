@@ -79,15 +79,15 @@ run as failed. Cycles and missing prereq IDs are rejected before anything runs.
 ## The experiment (what the code must ultimately produce)
 
 - Configs per size: sequential baseline (p=1), A staged at p=2,4,8, B dependency at p=2,4,8.
-- 3 sizes x 7 configs x 11 runs (1 warm-up + 10 timed) = 231 runs, interleaved randomly, each on a
-  fresh project copy. Report median and IQR; keep every raw run.
+- 3 sizes x 7 configs x 6 runs (1 untimed warm-up + 5 timed; the assignment asks for 5) = 126 runs,
+  interleaved randomly, each on a fresh project copy. Report median and IQR; keep every raw run.
 - Metrics: speedup `T_seq/T_p`, efficiency `speedup/p`, gap to limit (`min(p, W/L)` for B, the
   staged bound for A), per-job slowdown (parallel duration / solo duration).
 - Bounds: `T_p >= max(W/p, L)`; staged bound = sum over stages of `max(longest job, stage work / p)`.
 - Deliverables: Table 1 (N, j, W, L, W/L, staged limit), Table 2 (median makespan), Figures 1-3
   (speedup vs p with limits, Gantt of large pipeline, per-job slowdown vs p).
 - Minimum viable scope: correct baseline + parallel runner + checker, both files at p=8 on all
-  three sizes. p=2,4 and 5 reps instead of 10 are the fallbacks.
+  three sizes. Dropping p=2 is the fallback if time runs short.
 
 ## How to work here
 
