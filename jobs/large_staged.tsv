@@ -1,0 +1,23 @@
+# Large pipeline, staged file (A): same jobs and commands as large_dep.tsv, but every test job (5-10)
+# waits for all three checks (ruff 2, mypy 3, bandit 4), like a CI that gates tests on lint.
+# Commands run inside case-study/ (the runner chdirs there once, before starting threads).
+#
+# Format: one job per line, 4 fields separated by TAB characters.
+#   id, name, prereqs, command (in that order)
+#   prereqs: comma-separated job ids, or '-' for none
+#   command: run with /bin/sh -c, so it may contain env assignments, '&&' and '|', but no tabs
+# Lines that are blank or start with '#' are ignored.
+#
+# id	name	prereqs	command
+1	install	-	uv sync --frozen --offline
+2	ruff	1	uv run --no-sync ruff check app pipelines jobs scripts
+3	mypy	1	uv run --no-sync mypy app pipelines jobs scripts
+4	bandit	1	uv run --no-sync bandit -r app pipelines jobs scripts -q
+5	unit_etl	2,3,4	COVERAGE_FILE=.coverage.unit_etl uv run --no-sync coverage run -m pytest tests/unit/etl -q
+6	unit_oura	2,3,4	COVERAGE_FILE=.coverage.unit_oura uv run --no-sync coverage run -m pytest tests/unit/oura -q
+7	unit_analytics	2,3,4	COVERAGE_FILE=.coverage.unit_analytics uv run --no-sync coverage run -m pytest tests/unit/analytics -q
+8	int_db	2,3,4	COVERAGE_FILE=.coverage.int_db uv run --no-sync coverage run -m pytest tests/integration/db -q
+9	int_etl	2,3,4	COVERAGE_FILE=.coverage.int_etl uv run --no-sync coverage run -m pytest tests/integration/etl -q
+10	e2e_api	2,3,4	COVERAGE_FILE=.coverage.e2e_api uv run --no-sync coverage run -m pytest tests/e2e/api -q
+11	coverage	5,6,7,8,9,10	uv run --no-sync coverage combine && uv run --no-sync coverage report
+12	build	2,3,4,11	uv build --offline
