@@ -1,6 +1,8 @@
 .venv/
 backups/
 tmp/
-main
-
 case-study/
+runner/build/
+results/raw/*
+results/work/
+!results/raw/.gitkeep

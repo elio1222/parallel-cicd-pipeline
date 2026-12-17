@@ -1,0 +1,16 @@
+{
+  "configurations": [
+    {
+      "name": "Mac (Homebrew GCC + OpenMP)",
+      "compilerPath": "/opt/homebrew/bin/g++-16",
+      "cStandard": "c17",
+      "cppStandard": "c++20",
+      "intelliSenseMode": "macos-gcc-arm64",
+      "includePath": [
+        "${workspaceFolder}/runner/src",
+        "/opt/homebrew/lib/gcc/current/gcc/aarch64-apple-darwin25/16/include"
+      ]
+    }
+  ],
+  "version": 4
+}
