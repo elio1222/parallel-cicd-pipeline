@@ -6,8 +6,8 @@
 #include "jobfile.hpp"
 
 // Per-job environment entries ("KEY=value") that keep parallel jobs from
-// sharing writable state: own TMPDIR (created here), own COVERAGE_FILE,
-// one Rayon thread, fixed hash seed. `run_dir` must be an absolute path.
+// sharing writable state: own TMPDIR (created here), one Rayon thread, fixed
+// hash seed. (COVERAGE_FILE comes from the job file itself.) `run_dir` must be an absolute path.
 std::vector<std::string> job_env(const Job& j, const std::string& run_dir);
 
 // Runs `j.command` with `sh -c` inside `project_dir`, stdout+stderr -> log_path,

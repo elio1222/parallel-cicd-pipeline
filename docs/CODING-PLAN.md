@@ -207,11 +207,13 @@ int run_job(const Job& j, const std::string& log_path,
 }
 ```
 
-- [x] Put this in `spawn.cpp`. Build the per-job extras: `COVERAGE_FILE=.coverage.<name>`, `TMPDIR=<run dir>/tmp/<name>` (create it first with `std::filesystem::create_directories`), `PYTHONHASHSEED=0`, `RAYON_NUM_THREADS=1`.
+- [x] Put this in `spawn.cpp`. Build the per-job extras: `TMPDIR=<run dir>/tmp/<name>` (create it first with `std::filesystem::create_directories`), `PYTHONHASHSEED=0`, `RAYON_NUM_THREADS=1`.
 - [x] Make the job run inside the project copy. Easiest: prepend ` cd <project dir> &&  ` to the command string.
 - [x] Test with a throwaway job file: `echo hi`, then `exit 3`, then `sleep 1`.
 
 **Done when:** `echo hi` writes "hi" into its log and returns 0, and `exit 3` returns 3.
+
+**Watch out (found in Phase 4):** do not set `COVERAGE_FILE` in the runner's per-job env. The job files already set it inline for each test job, and setting it for the `coverage` job too makes `coverage combine` look for `.coverage.coverage.*` and fail with "No data to combine".
 
 **Watch out:** `posix_spawn_file_actions_addopen` paths must be absolute or relative to the runner's working directory, not the project's.
 
@@ -219,7 +221,7 @@ int run_job(const Job& j, const std::string& log_path,
 
 **Goal:** `runner/build/runner --jobs jobs/large_dep.tsv --threads 1 --out results/raw/run001` runs the whole pipeline one job at a time and writes a CSV with each job's start and end time. This is the number every speedup is measured against.
 
-- [ ] Define a record per job and one clock for everything:
+- [x] Define a record per job and one clock for everything:
 
 ```cpp
 struct JobRecord { int id; int worker; int64_t start_ns, end_ns; int exit_code; };
@@ -230,10 +232,10 @@ inline int64_t now_ns(Clock::time_point t0) {
 }
 ```
 
-- [ ] In `sequential.cpp`: get `topo_order`, set `t0 = Clock::now()`, then for each job record `start_ns`, call `run_job`, record `end_ns` and the exit code. Stop at the first non-zero exit code.
-- [ ] Keep records in a pre-sized `std::vector<JobRecord>(N + 1)` (indexed by file id, slot 0 unused) and write the CSV only **after** the last job ends, so file writing is outside the timed region.
-- [ ] Write `runlog.cpp`: header `job_id,name,worker,start_ns,end_ns,exit_code`, one row per job, plus a `summary.txt` with `makespan_ns` and `status=ok|failed`.
-- [ ] Before each run, copy the project to a fresh folder in the work dir (`--work-dir`, default under the system temp folder, e.g. `cp -R case-study $WORK/run001/project`; or `git clone` at the frozen commit) and run `uv sync` there. The proposal keeps this copy and venv creation outside the timer.
+- [x] In `sequential.cpp`: get `topo_order`, set `t0 = Clock::now()`, then for each job record `start_ns`, call `run_job`, record `end_ns` and the exit code. Stop at the first non-zero exit code.
+- [x] Keep records in a pre-sized `std::vector<JobRecord>(N + 1)` (indexed by file id, slot 0 unused) and write the CSV only **after** the last job ends, so file writing is outside the timed region.
+- [x] Write `runlog.cpp`: header `job_id,name,worker,start_ns,end_ns,exit_code`, one row per job, plus a `summary.txt` with `makespan_ns` and `status=ok|failed`.
+- [x] Before each run, copy the project to a fresh folder in the work dir (`--work-dir`, default under the system temp folder, e.g. `cp -R case-study $WORK/run001/project`; or `git clone` at the frozen commit) and run `uv sync` there. The proposal keeps this copy and venv creation outside the timer.
 
 **Done when:** the CSV has N rows, all exit codes are 0, and the makespan is close to the sum of the times you measured by hand in Phase 1.
 

@@ -18,24 +18,19 @@ A CI pipeline is a list of jobs (install, lint, tests, build). Many jobs don't d
 ```
 make
 ./runner/build/runner --jobs jobs/large_dep.tsv --dry-run
+./runner/build/runner --jobs jobs/large_dep.tsv --out results/raw/run001
 ```
 
-This prints the jobs, what each one unlocks, and a valid order. It doesn't run anything yet.
-
-To check that a job can run as a child process:
-
-```
-./runner/build/runner --jobs tests/dags/spawn.tsv --spawn-test --out tmp/spawn
-```
-
-This runs three tiny jobs (`echo`, `exit 3`, `sleep`) and prints each exit code. Output goes to a log file per job.
+- `--dry-run` prints the jobs, what each one unlocks, and a valid order. It runs nothing.
+- The second command is the **sequential baseline**: it makes a fresh copy of `case-study/` in the system temp folder, then runs the 12 jobs one at a time (about 90 s). Per-job logs, `jobs.csv` (start and end time of each job) and `summary.txt` (the makespan) land in `results/raw/run001/`. Only the jobs are timed, not the copy.
+- The runner stops at the first failing job and exits non-zero.
 
 ## Status
 
 - [x] Job files for three sizes (small, medium, large) and both styles (staged, dependency)
 - [x] Job file parser and dependency graph, with cycle and missing-prerequisite detection (Phase 2)
 - [x] Run a job as a child process, with its own temp dir and log file (Phase 3)
-- [ ] Sequential baseline (Phase 4)
+- [x] Sequential baseline: copy the project, run every job one at a time, write a timing CSV (Phase 4)
 - [ ] Correctness checker (Phase 5)
 - [ ] Parallel scheduler (Phase 6)
 - [ ] Runner stress tests (Phase 7)

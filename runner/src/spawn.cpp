@@ -11,12 +11,14 @@
 extern char** environ;
 
 std::vector<std::string> job_env(const Job& j, const std::string& run_dir) {
+    // COVERAGE_FILE is NOT set here: the job files set it inline for each test job,
+    // and setting it for every job would break `coverage combine` (it would look
+    // for ".coverage.coverage.*" instead of ".coverage.*").
     // Each job gets its own temp dir. Create it BEFORE the job starts.
     std::string tmp = run_dir + "/tmp/" + j.name;
     std::filesystem::create_directories(tmp);
     return {
         "TMPDIR=" + tmp,
-        "COVERAGE_FILE=.coverage." + j.name,  // relative: lands in the project copy
         "PYTHONHASHSEED=0",
         "RAYON_NUM_THREADS=1",
     };
