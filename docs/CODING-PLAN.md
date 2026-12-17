@@ -281,9 +281,9 @@ def check(jobs, edges, log, p):
     return errors
 ```
 
-- [ ] Parse the job file in Python too (same tab format) to get `jobs` and `edges`.
-- [ ] Add the baseline comparison: grep the pytest logs for the `N passed` line and sum them; read the total % from the coverage job's log; list files in `dist/*.whl` with `zipfile`. Compare all three with the baseline run of the same size.
-- [ ] Exit with code 0 on PASS and 1 on FAIL, so other scripts can react.
+- [x] Parse the job file in Python too (same tab format) to get `jobs` and `edges`.
+- [x] Add the baseline comparison: grep the pytest logs for the `N passed` line and sum them; read the total % from the coverage job's log; list files in `dist/*.whl` with `zipfile`. Compare all three with the baseline run of the same size.
+- [x] Exit with code 0 on PASS and 1 on FAIL, so other scripts can react.
 
 **Done when:** your baseline run passes, and a hand-edited copy of its CSV (swap two start times) fails with a clear message.
 
